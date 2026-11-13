@@ -8,15 +8,21 @@
 
 #include <QDBusConnection>
 #include <QDBusPendingReply>
-#include <QDebug>
 #include <QGuiApplication>
 #include <QTimer>
+
+#include <KScreenDpms/Dpms>
 
 #include <kscreen/configmonitor.h>
 #include <kscreen/getconfigoperation.h>
 #include <kscreen/output.h>
 #include <kscreen/setconfigoperation.h>
 #include <qtmetamacros.h>
+
+#include <Sonic/Logging/Logging>
+
+SONIC_LOGGING_COMPONENT("org.sonicde.mobile.rotationplugin")
+SONIC_LOGGING_AUTO_INSTALL()
 
 KScreen::Output::Rotation mapReadingOrientation(QOrientationReading::Orientation orientation)
 {
@@ -54,11 +60,43 @@ RotationUtil::Rotation mapRotation(KScreen::Output::Rotation rotation)
 RotationUtil::RotationUtil(QObject *parent)
     : QObject{parent}
     , m_sensor{new QOrientationSensor(this)}
+    , m_dpms{new KScreen::Dpms(this)}
 {
     retrieveKScreen();
 
     connect(m_sensor, &QOrientationSensor::readingChanged, this, &RotationUtil::updateShowRotationButton);
-    m_sensor->start();
+    connect(m_dpms, &KScreen::Dpms::modeChanged, this, [this](KScreen::Dpms::Mode mode) {
+        m_displayOn = mode == KScreen::Dpms::On;
+        updateSensorClaim();
+    });
+}
+
+bool RotationUtil::sensorNeeded() const
+{
+    if (!m_displayOn || !m_config) {
+        return false;
+    }
+
+    // same outputs as in updateShowRotationButton()
+    for (KScreen::OutputPtr output : m_config->outputs()) {
+        if (output && output->autoRotatePolicy() == KScreen::Output::AutoRotatePolicy::Never) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A running sensor keeps the accelerometer streaming, also while suspended
+void RotationUtil::updateSensorClaim()
+{
+    if (sensorNeeded()) {
+        if (!m_sensor->isActive()) {
+            m_sensor->start();
+        }
+    } else {
+        m_sensor->stop();
+    }
+    updateShowRotationButton();
 }
 
 void RotationUtil::retrieveKScreen()
@@ -66,7 +104,7 @@ void RotationUtil::retrieveKScreen()
     connect(new KScreen::GetConfigOperation(), &KScreen::GetConfigOperation::finished, this, [this](auto *op) {
         m_config = qobject_cast<KScreen::GetConfigOperation *>(op)->config();
         if (!m_config) {
-            qDebug() << "RotationUtil: Failed to get kscreen config, attempting again";
+            sonicDebug() << "RotationUtil: Failed to get kscreen config, attempting again";
             QTimer::singleShot(std::chrono::seconds(1), this, &RotationUtil::retrieveKScreen);
             return;
         }
@@ -74,13 +112,17 @@ void RotationUtil::retrieveKScreen()
 
         // update all screens with event connect
         for (KScreen::OutputPtr output : m_config->outputs()) {
-            connect(output.data(), &KScreen::Output::autoRotatePolicyChanged, this, &RotationUtil::updateShowRotationButton);
+            connect(output.data(), &KScreen::Output::autoRotatePolicyChanged, this, &RotationUtil::updateSensorClaim);
         }
 
         // listen to all new screens and connect
         connect(m_config.data(), &KScreen::Config::outputAdded, this, [this](const auto &output) {
-            connect(output.data(), &KScreen::Output::autoRotatePolicyChanged, this, &RotationUtil::updateShowRotationButton);
+            connect(output.data(), &KScreen::Output::autoRotatePolicyChanged, this, &RotationUtil::updateSensorClaim);
+            updateSensorClaim();
         });
+        connect(m_config.data(), &KScreen::Config::outputRemoved, this, &RotationUtil::updateSensorClaim);
+
+        updateSensorClaim();
     });
 }
 
@@ -129,6 +171,12 @@ RotationUtil::Rotation RotationUtil::currentRotation() const
 void RotationUtil::updateShowRotationButton()
 {
     if (!m_config) {
+        return;
+    }
+
+    if (!m_sensor->isActive()) {
+        m_showRotationButton = false;
+        Q_EMIT rotationChanged();
         return;
     }
 

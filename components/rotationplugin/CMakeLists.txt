@@ -12,7 +12,9 @@ target_link_libraries(rotationplugin PRIVATE
     Qt::Sensors
     Plasma::Plasma
     KF6::Screen
+    KF6::ScreenDpms
     Qt::Qml
+    Sonic::Logging
 )
 
 ecm_finalize_qml_module(rotationplugin)

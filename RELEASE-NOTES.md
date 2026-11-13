@@ -11,7 +11,7 @@ SonicDE's touch-friendly shell for phones and tablets.
 - Your apps show up on the home screen and in the app drawer again. After the first login they were missing, so the home screen showed only the wallpaper.
 - The task switcher opens from the navigation bar again, and no longer takes the window manager down when activities are turned off.
 - Choosing your time zone in the first-run setup now works on systems without systemd, such as Artix with openrc-settingsd, as long as they offer the standard time and date service.
-- Behind the scenes: removed the Waydroid leftovers (translations, hidden app list entries, and a "Waydroid Management" label that the flashlight's permission prompt carried by mistake) until SonicDE has its own Android app support. New automated checks catch an empty app list at login and task switcher modules that can't be found. List filtering no longer uses code that Qt has marked as outdated.
+- Behind the scenes: removed the Waydroid leftovers (translations, hidden app list entries, and a "Waydroid Management" label that the flashlight's permission prompt carried by mistake) until SonicDE has its own Android app support. New automated checks catch an empty app list at login and task switcher modules that can't be found. List filtering no longer uses code that Qt has marked as outdated. The rotate button's code now logs through SonicDE's own logging.
 
 ## 6.8.2 (2026-11-10)
 
