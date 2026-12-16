@@ -54,7 +54,7 @@ void ScreenRecorderTest::initTestCase()
     m_xvfb.setChildProcessModifier([readEnd = fds[0]] {
         ::close(readEnd);
     });
-    m_xvfb.start(QStringLiteral(XVFB_PATH), {u"-displayfd"_s, QString::number(fds[1]), u"-screen"_s, u"0"_s, u"320x240x24"_s, u"-nolisten"_s, u"tcp"_s});
+    m_xvfb.start(QStringLiteral(XVFB_PATH), {u"-displayfd"_s, QString::number(fds[1]), u"-screen"_s, u"0"_s, u"1280x1024x24"_s, u"-nolisten"_s, u"tcp"_s});
     ::close(fds[1]);
     QVERIFY2(m_xvfb.waitForStarted(), qPrintable(m_xvfb.errorString()));
 
