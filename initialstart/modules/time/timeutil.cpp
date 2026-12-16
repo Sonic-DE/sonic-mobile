@@ -3,12 +3,20 @@
 
 #include "timeutil.h"
 
-#include <QDebug>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QRegularExpression>
 #include <QTimeZone>
 
 #include <KConfigGroup>
 #include <KSharedConfig>
+
+#include <Sonic/Logging/Logging>
+
+SONIC_LOGGING_COMPONENT("org.sonicde.mobile.initialstart.time")
+SONIC_LOGGING_AUTO_INSTALL()
 
 #define FORMAT24H "HH:mm:ss"
 #define FORMAT12H "h:mm:ss ap"
@@ -51,8 +59,22 @@ QString TimeUtil::currentTimeZone() const
 
 void TimeUtil::setCurrentTimeZone(QString timeZone)
 {
-    QProcess::execute("timedatectl", {"set-timezone", timeZone});
-    Q_EMIT currentTimeZoneChanged();
+    // timedate1 is also provided without systemd (openrc-settingsd, esettingsd).
+    auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.timedate1"),
+                                              QStringLiteral("/org/freedesktop/timedate1"),
+                                              QStringLiteral("org.freedesktop.timedate1"),
+                                              QStringLiteral("SetTimezone"));
+    msg << timeZone << true;
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, timeZone](QDBusPendingCallWatcher *watcher) {
+        watcher->deleteLater();
+        const QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) {
+            sonicWarning() << "Could not set the time zone to" << timeZone << ":" << reply.error().message();
+            return;
+        }
+        Q_EMIT currentTimeZoneChanged();
+    });
 }
 
 TimeZoneFilterProxy *TimeUtil::timeZones() const

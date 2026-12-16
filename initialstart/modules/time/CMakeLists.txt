@@ -18,6 +18,7 @@ target_link_libraries(timeplugin
     KF6::ConfigGui
     KF6::I18n
     KF6::Notifications
+    Sonic::Logging
 )
 
 set_property(TARGET timeplugin PROPERTY LIBRARY_OUTPUT_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/org/kde/plasma/mobileinitialstart/time)
