@@ -59,9 +59,10 @@ void TaskFilterModel::setScreenName(const QString &screen)
     }
 
     if (m_output != output) {
+        beginFilterChange();
         m_output = output;
+        endFilterChange(Direction::Rows);
         Q_EMIT screenNameChanged();
-        invalidateFilter();
     }
 }
 
