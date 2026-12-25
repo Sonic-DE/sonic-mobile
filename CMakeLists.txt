@@ -83,7 +83,7 @@ find_package(Plasma CONFIG REQUIRED)
 find_package(PlasmaQuick CONFIG REQUIRED)
 find_package(PlasmaActivities CONFIG REQUIRED)
 find_package(KF6Screen CONFIG REQUIRED)
-find_package(SonicLogging CONFIG REQUIRED)
+find_package(SonicLogging ${KF6_MIN_VERSION} CONFIG REQUIRED)
 
 find_package(PkgConfig REQUIRED)
 
